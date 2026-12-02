@@ -11,16 +11,151 @@ import imageio_ffmpeg
 from ultralytics import YOLO
 
 
-# =====================================================
+# =========================================================
 # PAGE CONFIGURATION
-# =====================================================
+# =========================================================
 
 st.set_page_config(
-    page_title="Traffic Intelligence | HCLTech Project",
+    page_title="TrafficVision | Himali Yadav",
     page_icon="🚦",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+RESULTS_DIR = "results"
+CSV_PATH = os.path.join(RESULTS_DIR, "traffic_data.csv")
+VIDEO_PATH = os.path.join(RESULTS_DIR, "detected_traffic.mp4")
+
+os.makedirs(RESULTS_DIR, exist_ok=True)
+
+
+# =========================================================
+# CUSTOM DESIGN
+# =========================================================
+
+st.markdown("""
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'DM Sans', sans-serif;
+    }
+
+    .stApp {
+        background: #0b1120;
+        color: #edf3ff;
+    }
+
+    [data-testid="stSidebar"] {
+        background: #101a2d;
+        border-right: 1px solid #24334d;
+    }
+
+    [data-testid="stSidebar"] * {
+        color: #e8efff;
+    }
+
+    .hero {
+        background: linear-gradient(115deg, #142d50, #123e68, #12618a);
+        padding: 30px;
+        border-radius: 18px;
+        border: 1px solid #28547b;
+        margin-bottom: 24px;
+    }
+
+    .hero h1 {
+        color: white;
+        font-size: 34px;
+        margin-bottom: 8px;
+    }
+
+    .hero p {
+        color: #d3e8ff;
+        margin-bottom: 0;
+    }
+
+    .metric-card {
+        background: #131f33;
+        border: 1px solid #263b58;
+        border-radius: 14px;
+        padding: 20px;
+        min-height: 118px;
+    }
+
+    .metric-label {
+        color: #9eb2cc;
+        font-size: 13px;
+        margin-bottom: 9px;
+    }
+
+    .metric-value {
+        color: #ffffff;
+        font-size: 29px;
+        font-weight: 700;
+    }
+
+    .section-title {
+        color: #f0f5ff;
+        font-size: 21px;
+        font-weight: 700;
+        margin-top: 20px;
+        margin-bottom: 12px;
+    }
+
+    .muted {
+        color: #9eb2cc;
+    }
+
+    div[data-testid="stMetric"] {
+        background: #131f33;
+        border: 1px solid #263b58;
+        border-radius: 14px;
+        padding: 15px;
+    }
+
+    div[data-testid="stMetricLabel"] {
+        color: #a9bdd7;
+    }
+
+    div[data-testid="stMetricValue"] {
+        color: #ffffff;
+    }
+
+    .stButton > button {
+        background: #1685d5;
+        color: white;
+        border: 0;
+        border-radius: 9px;
+        font-weight: 700;
+        min-height: 44px;
+    }
+
+    .stButton > button:hover {
+        background: #2499eb;
+        color: white;
+    }
+
+    .stDownloadButton > button {
+        background: #183452;
+        color: white;
+        border: 1px solid #37628a;
+        border-radius: 9px;
+    }
+
+    h1, h2, h3 {
+        color: #f2f6ff;
+    }
+
+    footer {
+        visibility: hidden;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# MODEL AND ANALYSIS FUNCTIONS
+# =========================================================
 
 VEHICLE_CLASSES = {
     2: "Car",
@@ -29,121 +164,6 @@ VEHICLE_CLASSES = {
     7: "Truck"
 }
 
-VEHICLE_COLUMNS = ["Car", "Motorcycle", "Bus", "Truck"]
-RESULT_COLUMNS = [
-    "Frame", "Car", "Motorcycle", "Bus", "Truck",
-    "Total_Vehicles", "Congestion_Level"
-]
-
-CSV_PATH = "results/traffic_data.csv"
-VIDEO_PATH = "results/detected_traffic.mp4"
-
-
-# =====================================================
-# CUSTOM DESIGN
-# =====================================================
-
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
-}
-
-.stApp {
-    background: #f4f7fb;
-}
-
-[data-testid="stSidebar"] {
-    background: #101c32;
-}
-
-[data-testid="stSidebar"] * {
-    color: #ffffff !important;
-}
-
-.hero {
-    background: linear-gradient(120deg, #101c32, #173c68);
-    padding: 30px;
-    border-radius: 16px;
-    color: white;
-    margin-bottom: 25px;
-}
-
-.hero h1 {
-    font-size: 30px;
-    font-weight: 800;
-    margin-bottom: 8px;
-    color: white;
-}
-
-.hero p {
-    color: #d5e4f5;
-    font-size: 14px;
-}
-
-.metric-card {
-    background: white;
-    padding: 20px;
-    border-radius: 13px;
-    border: 1px solid #e5eaf2;
-    box-shadow: 0 3px 12px rgba(20,40,70,0.04);
-    min-height: 112px;
-}
-
-.metric-label {
-    font-size: 13px;
-    color: #68778d;
-    font-weight: 600;
-}
-
-.metric-value {
-    font-size: 27px;
-    font-weight: 800;
-    color: #142b49;
-    margin-top: 8px;
-}
-
-.section-title {
-    font-size: 19px;
-    font-weight: 750;
-    color: #142b49;
-    margin: 20px 0 12px 0;
-}
-
-.note {
-    background: #eaf2fc;
-    padding: 12px 15px;
-    border-radius: 9px;
-    color: #24466f;
-    font-size: 12px;
-}
-
-.stButton > button {
-    border-radius: 9px;
-    font-weight: 650;
-}
-
-footer {
-    visibility: hidden;
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-# =====================================================
-# MODEL
-# =====================================================
-
-@st.cache_resource
-def load_model():
-    return YOLO("yolov8n.pt")
-
-
-# =====================================================
-# CONGESTION CLASSIFICATION
-# =====================================================
 
 def congestion_level(total):
     if total <= 7:
@@ -153,36 +173,121 @@ def congestion_level(total):
     return "HIGH"
 
 
-# =====================================================
-# VIDEO PROCESSING
-# =====================================================
+@st.cache_resource
+def load_model():
+    return YOLO("yolov8n.pt")
 
-def process_video(video_path, confidence, max_frames):
 
+def prepare_dataframe(df):
+    """Make existing result files compatible with the dashboard."""
+
+    aliases = {
+        "frame": "Frame",
+        "frame_number": "Frame",
+        "car": "Car",
+        "motorcycle": "Motorcycle",
+        "bus": "Bus",
+        "truck": "Truck",
+        "total_vehicles": "Total_Vehicles",
+        "total": "Total_Vehicles",
+        "congestion": "Congestion_Level",
+        "congestion_level": "Congestion_Level"
+    }
+
+    df = df.copy()
+    df.columns = [str(c).strip() for c in df.columns]
+
+    rename = {}
+    for column in df.columns:
+        key = column.lower().replace(" ", "_")
+        if key in aliases:
+            rename[column] = aliases[key]
+
+    df = df.rename(columns=rename)
+
+    for col in ["Car", "Motorcycle", "Bus", "Truck"]:
+        if col not in df.columns:
+            df[col] = 0
+
+    if "Frame" not in df.columns:
+        df["Frame"] = range(len(df))
+
+    if "Total_Vehicles" not in df.columns:
+        df["Total_Vehicles"] = df[
+            ["Car", "Motorcycle", "Bus", "Truck"]
+        ].sum(axis=1)
+
+    if "Congestion_Level" not in df.columns:
+        df["Congestion_Level"] = df["Total_Vehicles"].apply(
+            congestion_level
+        )
+
+    return df
+
+
+def convert_to_browser_video(source_path):
+    """Convert generated video to browser-friendly H.264 MP4."""
+
+    output_path = source_path.replace(".mp4", "_h264.mp4")
+
+    try:
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+        command = [
+            ffmpeg, "-y",
+            "-i", source_path,
+            "-vcodec", "libx264",
+            "-pix_fmt", "yuv420p",
+            "-movflags", "+faststart",
+            "-an",
+            output_path
+        ]
+
+        subprocess.run(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=True,
+            timeout=300
+        )
+
+        if os.path.exists(output_path):
+            return output_path
+
+    except Exception:
+        pass
+
+    return source_path
+
+
+def process_video(video_bytes, confidence, max_frames):
     model = load_model()
 
-    cap = cv2.VideoCapture(video_path)
+    input_file = tempfile.NamedTemporaryFile(
+        delete=False, suffix=".mp4"
+    )
+    input_file.write(video_bytes)
+    input_file.close()
+
+    raw_output = tempfile.NamedTemporaryFile(
+        delete=False, suffix=".mp4"
+    )
+    raw_output.close()
+
+    cap = cv2.VideoCapture(input_file.name)
 
     if not cap.isOpened():
-        raise ValueError("Unable to open the uploaded video.")
+        raise RuntimeError("The uploaded video could not be opened.")
 
-    fps = cap.get(cv2.CAP_PROP_FPS) or 25
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    if not fps or fps <= 0:
+        fps = 25
+
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-
-    if width <= 0 or height <= 0:
-        cap.release()
-        raise ValueError("Invalid video dimensions.")
-
-    output_temp = tempfile.NamedTemporaryFile(
-        suffix=".mp4", delete=False
-    )
-    output_path = output_temp.name
-    output_temp.close()
 
     writer = cv2.VideoWriter(
-        output_path,
+        raw_output.name,
         cv2.VideoWriter_fourcc(*"mp4v"),
         fps,
         (width, height)
@@ -190,543 +295,532 @@ def process_video(video_path, confidence, max_frames):
 
     if not writer.isOpened():
         cap.release()
-        raise RuntimeError("Unable to create output video.")
+        raise RuntimeError("Could not create the output video.")
 
     records = []
+    frame_no = 0
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
     progress = st.progress(0)
     status = st.empty()
 
-    frame_number = 0
+    while True:
+        success, frame = cap.read()
 
-    try:
-        while True:
+        if not success:
+            break
 
-            success, frame = cap.read()
+        if max_frames > 0 and frame_no >= max_frames:
+            break
 
-            if not success:
-                break
+        predictions = model.predict(
+            frame,
+            conf=confidence,
+            classes=list(VEHICLE_CLASSES.keys()),
+            verbose=False
+        )
 
-            if max_frames > 0 and frame_number >= max_frames:
-                break
+        counts = {
+            "Car": 0,
+            "Motorcycle": 0,
+            "Bus": 0,
+            "Truck": 0
+        }
 
-            prediction = model.predict(
-                frame,
-                conf=confidence,
-                imgsz=640,
-                classes=list(VEHICLE_CLASSES.keys()),
-                verbose=False
-            )[0]
+        for prediction in predictions:
+            for box in prediction.boxes:
+                class_id = int(box.cls[0])
+                if class_id in VEHICLE_CLASSES:
+                    name = VEHICLE_CLASSES[class_id]
+                    counts[name] += 1
 
-            counts = {
-                "Car": 0,
-                "Motorcycle": 0,
-                "Bus": 0,
-                "Truck": 0
-            }
+        total = sum(counts.values())
+        level = congestion_level(total)
 
-            if prediction.boxes is not None:
-                for class_id in prediction.boxes.cls.tolist():
-                    vehicle = VEHICLE_CLASSES.get(int(class_id))
-                    if vehicle:
-                        counts[vehicle] += 1
+        annotated = predictions[0].plot()
 
-            total = sum(counts.values())
-            level = congestion_level(total)
+        cv2.rectangle(
+            annotated, (10, 10), (440, 65),
+            (18, 35, 58), -1
+        )
 
-            records.append({
-                "Frame": frame_number,
-                **counts,
-                "Total_Vehicles": total,
-                "Congestion_Level": level
-            })
+        cv2.putText(
+            annotated,
+            f"Vehicles: {total} | Traffic: {level}",
+            (22, 47),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2
+        )
 
-            annotated = prediction.plot()
+        writer.write(annotated)
 
-            color = {
-                "LOW": (0, 190, 90),
-                "MEDIUM": (0, 165, 255),
-                "HIGH": (0, 0, 255)
-            }[level]
+        records.append({
+            "Frame": frame_no,
+            **counts,
+            "Total_Vehicles": total,
+            "Congestion_Level": level
+        })
 
-            cv2.putText(
-                annotated,
-                f"Vehicles: {total} | Congestion: {level}",
-                (20, 45),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.8,
-                color,
-                2
+        frame_no += 1
+
+        if total_frames > 0:
+            progress.progress(
+                min(frame_no / total_frames, 1.0)
             )
 
-            writer.write(annotated)
+        status.caption(
+            f"Analysing frame {frame_no}"
+            + (f" of {total_frames}" if total_frames else "")
+        )
 
-            frame_number += 1
-
-            if total_frames > 0:
-                progress.progress(
-                    min(frame_number / total_frames, 1.0)
-                )
-            elif max_frames > 0:
-                progress.progress(
-                    min(frame_number / max_frames, 1.0)
-                )
-
-            status.text(f"Analysing frame {frame_number}...")
-
-    finally:
-        cap.release()
-        writer.release()
+    cap.release()
+    writer.release()
+    progress.empty()
+    status.empty()
 
     if not records:
-        if os.path.exists(output_path):
-            os.remove(output_path)
-        raise ValueError("No frames were processed.")
-
-    progress.progress(1.0)
-    status.success(f"Analysis completed: {len(records)} frames.")
+        raise RuntimeError("No video frames could be processed.")
 
     df = pd.DataFrame(records)
+    browser_video = convert_to_browser_video(raw_output.name)
 
-    # Convert video to browser-compatible H.264 format
-    h264_temp = tempfile.NamedTemporaryFile(
-        suffix="_h264.mp4", delete=False
-    )
-    h264_path = h264_temp.name
-    h264_temp.close()
+    with open(browser_video, "rb") as file:
+        video_data = file.read()
 
     try:
-        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        os.remove(input_file.name)
+    except OSError:
+        pass
 
-        subprocess.run(
-            [
-                ffmpeg, "-y",
-                "-i", output_path,
-                "-an",
-                "-c:v", "libx264",
-                "-preset", "ultrafast",
-                "-pix_fmt", "yuv420p",
-                "-movflags", "+faststart",
-                h264_path
-            ],
-            check=True,
-            capture_output=True
-        )
-
-        with open(h264_path, "rb") as f:
-            video_bytes = f.read()
-
-    finally:
-        for path in [output_path, h264_path]:
-            if os.path.exists(path):
-                os.remove(path)
-
-    return df, video_bytes
+    return df, video_data
 
 
-# =====================================================
-# DASHBOARD ANALYTICS
-# =====================================================
+# =========================================================
+# REUSABLE DASHBOARD COMPONENTS
+# =========================================================
 
-def show_dashboard(df, video_bytes=None):
+def metric_card(label, value, note=""):
+    st.markdown(
+        f"""
+        <div class="metric-card">
+            <div class="metric-label">{label}</div>
+            <div class="metric-value">{value}</div>
+            <div class="muted">{note}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-    missing = [
-        col for col in RESULT_COLUMNS
-        if col not in df.columns
-    ]
 
-    if missing:
-        st.error("Missing data columns: " + ", ".join(missing))
-        return
-
-    if df.empty:
-        st.warning("No traffic records available.")
-        return
-
-    df = df.copy()
-
-    total_frames = len(df)
+def show_metrics(df):
     total_detections = int(df["Total_Vehicles"].sum())
-    average = df["Total_Vehicles"].mean()
-    maximum = int(df["Total_Vehicles"].max())
-
-    congestion = (
-        df["Congestion_Level"]
-        .value_counts()
-        .reindex(["LOW", "MEDIUM", "HIGH"], fill_value=0)
+    avg = df["Total_Vehicles"].mean()
+    peak = int(df["Total_Vehicles"].max())
+    high_frames = int(
+        (df["Congestion_Level"] == "HIGH").sum()
     )
 
-    high_frames = int(congestion["HIGH"])
-
-    st.markdown(
-        '<div class="section-title">Traffic Performance Overview</div>',
-        unsafe_allow_html=True
-    )
-
-    metrics = [
-        ("Frames Analysed", f"{total_frames:,}"),
-        ("Total Detections", f"{total_detections:,}"),
-        ("Average Vehicles / Frame", f"{average:.2f}"),
-        ("High Congestion Frames", f"{high_frames:,}")
-    ]
-
-    cols = st.columns(4)
-
-    for col, (label, value) in zip(cols, metrics):
-        col.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-label">{label}</div>
-                <div class="metric-value">{value}</div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    st.markdown(
-        '<div class="section-title">Congestion Analysis</div>',
-        unsafe_allow_html=True
-    )
-
-    c1, c2 = st.columns(2)
+    c1, c2, c3, c4 = st.columns(4)
 
     with c1:
-        congestion_df = congestion.rename_axis(
-            "Congestion Level"
-        ).reset_index(name="Frames")
-
-        fig = px.pie(
-            congestion_df,
-            names="Congestion Level",
-            values="Frames",
-            hole=0.55,
-            title="Congestion Distribution",
-            color="Congestion Level",
-            color_discrete_map={
-                "LOW": "#19A974",
-                "MEDIUM": "#F5A623",
-                "HIGH": "#E34850"
-            }
-        )
-
-        fig.update_layout(
-            paper_bgcolor="white",
-            plot_bgcolor="white"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
+        metric_card("TOTAL DETECTIONS", f"{total_detections:,}",
+                    "Across analysed frames")
 
     with c2:
-        vehicle_totals = df[VEHICLE_COLUMNS].sum().reset_index()
-        vehicle_totals.columns = ["Vehicle", "Detections"]
+        metric_card("AVERAGE PER FRAME", f"{avg:.1f}",
+                    "Vehicle detections")
+
+    with c3:
+        metric_card("PEAK VEHICLES", str(peak),
+                    "Maximum in one frame")
+
+    with c4:
+        metric_card("HIGH TRAFFIC FRAMES", str(high_frames),
+                    "Frames classified HIGH")
+
+
+def show_analytics(df):
+    st.markdown('<div class="section-title">Traffic analytics</div>',
+                unsafe_allow_html=True)
+
+    left, right = st.columns(2)
+
+    with left:
+        congestion = (
+            df["Congestion_Level"]
+            .value_counts()
+            .reindex(["LOW", "MEDIUM", "HIGH"], fill_value=0)
+            .reset_index()
+        )
+        congestion.columns = ["Congestion", "Frames"]
+
+        fig = px.pie(
+            congestion,
+            names="Congestion",
+            values="Frames",
+            hole=0.58,
+            title="Congestion distribution",
+            color="Congestion",
+            color_discrete_map={
+                "LOW": "#22c55e",
+                "MEDIUM": "#f59e0b",
+                "HIGH": "#ef4444"
+            }
+        )
+        fig.update_layout(
+            paper_bgcolor="#131f33",
+            plot_bgcolor="#131f33",
+            font_color="#edf3ff",
+            legend_title_text=""
+        )
+        st.plotly_chart(fig, use_container_width=True)
+
+    with right:
+        vehicle_totals = pd.DataFrame({
+            "Vehicle": ["Car", "Motorcycle", "Bus", "Truck"],
+            "Detections": [
+                int(df["Car"].sum()),
+                int(df["Motorcycle"].sum()),
+                int(df["Bus"].sum()),
+                int(df["Truck"].sum())
+            ]
+        })
 
         fig = px.bar(
             vehicle_totals,
             x="Vehicle",
             y="Detections",
-            title="Vehicle Category Analysis",
+            title="Vehicle category distribution",
             color="Vehicle",
             color_discrete_sequence=[
-                "#2368A0", "#42A5F5", "#E9A23B", "#536D8A"
+                "#38bdf8", "#818cf8", "#f59e0b", "#34d399"
             ]
         )
-
         fig.update_layout(
-            showlegend=False,
-            paper_bgcolor="white",
-            plot_bgcolor="white"
+            paper_bgcolor="#131f33",
+            plot_bgcolor="#131f33",
+            font_color="#edf3ff",
+            showlegend=False
         )
-
         st.plotly_chart(fig, use_container_width=True)
 
-    st.markdown(
-        '<div class="section-title">Vehicle Count Over Time</div>',
-        unsafe_allow_html=True
-    )
-
-    fig = px.line(
+    trend = px.line(
         df,
         x="Frame",
         y="Total_Vehicles",
-        title="Frame-wise Vehicle Detection",
-        markers=False
+        title="Vehicle detections across video frames",
+        labels={
+            "Frame": "Video frame",
+            "Total_Vehicles": "Vehicle detections"
+        }
     )
-
-    fig.update_traces(line_color="#2368A0")
-    fig.update_layout(
-        paper_bgcolor="white",
-        plot_bgcolor="white"
+    trend.update_traces(line=dict(color="#38bdf8", width=2))
+    trend.update_layout(
+        paper_bgcolor="#131f33",
+        plot_bgcolor="#131f33",
+        font_color="#edf3ff"
     )
+    st.plotly_chart(trend, use_container_width=True)
 
-    st.plotly_chart(fig, use_container_width=True)
+
+def show_results(df, video_bytes=None):
+    show_metrics(df)
+    show_analytics(df)
 
     st.markdown(
-        '<div class="section-title">Frame-by-Frame Records</div>',
+        '<div class="section-title">Frame-by-frame report</div>',
         unsafe_allow_html=True
     )
 
     st.dataframe(
-        df.head(100),
+        df,
         use_container_width=True,
         hide_index=True
     )
 
-    csv_data = df.to_csv(index=False).encode("utf-8")
-
     st.download_button(
-        "Download Traffic Analysis CSV",
-        data=csv_data,
+        "⬇ Download traffic analysis CSV",
+        data=df.to_csv(index=False).encode("utf-8"),
         file_name="traffic_analysis_report.csv",
-        mime="text/csv"
+        mime="text/csv",
+        use_container_width=True
     )
 
     if video_bytes:
         st.markdown(
-            '<div class="section-title">AI Detection Output</div>',
+            '<div class="section-title">Processed traffic video</div>',
             unsafe_allow_html=True
         )
-
         st.video(video_bytes)
 
         st.download_button(
-            "Download Annotated Video",
+            "⬇ Download annotated video",
             data=video_bytes,
             file_name="detected_traffic.mp4",
-            mime="video/mp4"
+            mime="video/mp4",
+            use_container_width=True
         )
 
-    st.caption(
-        "Congestion thresholds: LOW (0–7), MEDIUM (8–14), "
-        "HIGH (15+). These are configurable prototype thresholds, "
-        "not official road-capacity standards."
-    )
 
-
-# =====================================================
-# HEADER
-# =====================================================
-
-st.markdown("""
-<div class="hero">
-    <h1>🚦 Traffic Intelligence Dashboard</h1>
-    <p>
-        Intelligent Traffic Congestion Detection and Monitoring System
-        <br>
-        AI-powered vehicle detection using YOLOv8 and OpenCV
-    </p>
-</div>
-""", unsafe_allow_html=True)
-
-
-# =====================================================
-# SIDEBAR
-# =====================================================
+# =========================================================
+# SIDEBAR NAVIGATION
+# =========================================================
 
 with st.sidebar:
-
-    st.markdown("## 🚦 TRAFFIC AI")
-    st.caption("HCLTech Project Dashboard")
-
+    st.markdown("## 🚦 TrafficVision")
+    st.caption("INTELLIGENT TRAFFIC MONITORING")
     st.divider()
 
     page = st.radio(
         "NAVIGATION",
         [
-            "Dashboard Overview",
+            "Overview",
             "Video Analysis",
-            "Existing Results",
+            "Traffic Reports",
             "About Project"
         ]
     )
 
     st.divider()
-
-    st.markdown("**Technology Stack**")
-    st.caption("Python • YOLOv8 • OpenCV")
-    st.caption("Streamlit • Pandas • Plotly")
-
-
-# =====================================================
-# SESSION STATE
-# =====================================================
-
-if "manual_df" not in st.session_state:
-    st.session_state.manual_df = None
-
-if "manual_video" not in st.session_state:
-    st.session_state.manual_video = None
+    st.markdown("**PROJECT DETAILS**")
+    st.caption("HCLTech B.Tech Project")
+    st.caption("Himali Yadav")
+    st.caption("ABES Engineering College")
+    st.divider()
+    st.caption("Computer Vision • YOLOv8 • OpenCV")
 
 
-# =====================================================
-# DASHBOARD OVERVIEW
-# =====================================================
+# =========================================================
+# LOAD SAVED RESULTS
+# =========================================================
 
-if page == "Dashboard Overview":
+saved_df = None
 
-    st.subheader("Welcome to Traffic Intelligence")
-
-    st.write(
-        "Analyse recorded traffic videos, identify vehicles, "
-        "estimate congestion and explore traffic statistics."
-    )
-
-    st.info(
-        "This prototype analyses recorded traffic videos. "
-        "It does not currently connect to live CCTV cameras."
-    )
-
-    if st.session_state.manual_df is not None:
-        show_dashboard(
-            st.session_state.manual_df,
-            st.session_state.manual_video
+if os.path.exists(CSV_PATH):
+    try:
+        saved_df = prepare_dataframe(
+            pd.read_csv(CSV_PATH)
         )
-    elif os.path.exists(CSV_PATH):
-        existing_df = pd.read_csv(CSV_PATH)
-        show_dashboard(existing_df)
+    except Exception:
+        saved_df = None
+
+
+# =========================================================
+# OVERVIEW PAGE
+# =========================================================
+
+if page == "Overview":
+
+    st.markdown("""
+    <div class="hero">
+        <h1>Intelligent Traffic Monitoring</h1>
+        <p>
+            Computer vision based vehicle detection and
+            congestion analysis for recorded traffic videos.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.subheader("System overview")
+
+    if saved_df is not None and not saved_df.empty:
+        show_metrics(saved_df)
+        show_analytics(saved_df)
+
+        st.info(
+            "These statistics are based on the latest saved "
+            "traffic analysis report."
+        )
     else:
-        st.warning(
-            "No analysis is available yet. "
-            "Go to Video Analysis to upload a traffic video."
+        st.info(
+            "No traffic analysis is available yet. "
+            "Open Video Analysis to upload a traffic video "
+            "and generate your first report."
         )
 
+    st.markdown("### How the system works")
 
-# =====================================================
-# VIDEO ANALYSIS
-# =====================================================
+    a, b, c = st.columns(3)
+
+    with a:
+        st.markdown("#### 01 · Input")
+        st.write("Upload a recorded road traffic video.")
+
+    with b:
+        st.markdown("#### 02 · Detection")
+        st.write("YOLOv8 detects cars, motorcycles, buses and trucks.")
+
+    with c:
+        st.markdown("#### 03 · Analysis")
+        st.write("The system calculates vehicle counts and congestion levels.")
+
+
+# =========================================================
+# VIDEO ANALYSIS PAGE
+# =========================================================
 
 elif page == "Video Analysis":
 
-    st.subheader("Manual Traffic Video Analysis")
+    st.markdown("""
+    <div class="hero">
+        <h1>Video Analysis Centre</h1>
+        <p>Upload a traffic video and run automated vehicle detection.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
     uploaded_video = st.file_uploader(
-        "Upload a recorded traffic video",
-        type=["mp4", "avi", "mov", "mkv"]
+        "Upload traffic video",
+        type=["mp4", "avi", "mov", "mkv"],
+        help="Select a recorded traffic video from your device."
     )
 
-    confidence = st.slider(
-        "Detection Confidence",
-        min_value=0.10,
-        max_value=0.90,
-        value=0.35,
-        step=0.05
-    )
+    col1, col2 = st.columns(2)
 
-    max_frames = st.number_input(
-        "Maximum Frames (0 = entire video)",
-        min_value=0,
-        max_value=10000,
-        value=0,
-        step=100
-    )
+    with col1:
+        confidence = st.slider(
+            "Detection confidence",
+            min_value=0.10,
+            max_value=0.90,
+            value=0.35,
+            step=0.05
+        )
 
-    if uploaded_video is not None:
+    with col2:
+        max_frames = st.number_input(
+            "Maximum frames to process (0 = all)",
+            min_value=0,
+            max_value=100000,
+            value=300,
+            step=50
+        )
 
+    if uploaded_video:
         st.video(uploaded_video)
 
-        if st.button("▶ Start AI Detection", type="primary"):
-
-            input_temp = tempfile.NamedTemporaryFile(
-                suffix=os.path.splitext(uploaded_video.name)[1],
-                delete=False
-            )
-
-            input_path = input_temp.name
-            input_temp.write(uploaded_video.getbuffer())
-            input_temp.close()
-
+        if st.button("🚀 Run Vehicle Detection", use_container_width=True):
             try:
-                with st.spinner("Loading AI model and analysing video..."):
-
-                    result_df, result_video = process_video(
-                        input_path,
+                with st.spinner(
+                    "Loading YOLOv8n and analysing video. Please wait..."
+                ):
+                    df, video_bytes = process_video(
+                        uploaded_video.getvalue(),
                         confidence,
                         int(max_frames)
                     )
 
-                st.session_state.manual_df = result_df
-                st.session_state.manual_video = result_video
+                df.to_csv(CSV_PATH, index=False)
 
-                st.success("Traffic analysis completed successfully!")
+                st.session_state["analysis_df"] = df
+                st.session_state["analysis_video"] = video_bytes
 
-            except Exception as e:
-                st.error(f"Processing failed: {e}")
+                st.success("Traffic video analysis completed!")
 
-            finally:
-                if os.path.exists(input_path):
-                    os.remove(input_path)
+            except Exception as error:
+                st.error(f"Processing failed: {error}")
 
-    if st.session_state.manual_df is not None:
-        show_dashboard(
-            st.session_state.manual_df,
-            st.session_state.manual_video
+    if "analysis_df" in st.session_state:
+        st.divider()
+        st.subheader("Latest analysis results")
+
+        show_results(
+            st.session_state["analysis_df"],
+            st.session_state.get("analysis_video")
         )
 
 
-# =====================================================
-# EXISTING RESULTS
-# =====================================================
+# =========================================================
+# TRAFFIC REPORTS PAGE
+# =========================================================
 
-elif page == "Existing Results":
+elif page == "Traffic Reports":
 
-    st.subheader("Previously Generated Traffic Results")
+    st.markdown("""
+    <div class="hero">
+        <h1>Traffic Reports</h1>
+        <p>Review previously generated traffic analysis data.</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    if os.path.exists(CSV_PATH):
-
-        existing_df = pd.read_csv(CSV_PATH)
-        show_dashboard(existing_df)
+    if saved_df is not None and not saved_df.empty:
+        show_results(saved_df)
 
         if os.path.exists(VIDEO_PATH):
-            st.subheader("Previously Annotated Traffic Video")
+            st.subheader("Previously saved annotated video")
             st.video(VIDEO_PATH)
-
     else:
         st.warning(
-            "No existing CSV results found. "
-            "Upload a video to generate new results."
+            "No saved report found. Run a video analysis first."
         )
 
 
-# =====================================================
-# ABOUT PROJECT
-# =====================================================
+# =========================================================
+# ABOUT PAGE
+# =========================================================
 
 elif page == "About Project":
 
-    st.subheader("About the Project")
+    st.markdown("""
+    <div class="hero">
+        <h1>About the Project</h1>
+        <p>Intelligent Traffic Congestion Detection and Monitoring
+        System Using Computer Vision</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.subheader("Project information")
+
+    st.write("**Student:** Himali Yadav")
+    st.write("**Roll Number:** 2300320210024")
+    st.write("**Department:** Electrical and Electronics Engineering")
+    st.write("**Institution:** ABES Engineering College, Ghaziabad")
+    st.write("**Project Mentor:** Dr. Pavan Khetrapal")
+
+    st.subheader("Technology stack")
 
     st.write("""
-    The Intelligent Traffic Congestion Detection and Monitoring
-    System uses computer vision to analyse recorded traffic videos.
-
-    **Core functionalities**
-
-    - Vehicle detection using YOLOv8n.
-    - Detection of cars, motorcycles, buses and trucks.
-    - Frame-level vehicle counting.
-    - LOW, MEDIUM and HIGH congestion classification.
-    - Traffic analytics and visualisation.
-    - Annotated video and CSV report generation.
-
-    **Future Enhancements**
-
-    - Real-time CCTV integration.
-    - Vehicle tracking and unique vehicle counting.
-    - Traffic speed estimation.
-    - Intelligent traffic signal integration.
+    - Python for application development
+    - YOLOv8n for vehicle object detection
+    - OpenCV for video processing
+    - Pandas for traffic data processing
+    - Streamlit for the interactive dashboard
+    - Plotly for data visualization
     """)
 
-    st.info(
-        "Developed as an AI and computer vision based "
-        "traffic monitoring prototype."
-    )
+    st.subheader("Current scope")
+
+    st.write("""
+    The current prototype analyses recorded traffic videos.
+    It detects cars, motorcycles, buses and trucks, calculates
+    frame-level vehicle counts, classifies congestion and
+    generates traffic reports.
+
+    Congestion thresholds are configurable prototype values.
+    The current implementation does not provide live CCTV
+    monitoring, unique vehicle tracking or speed estimation.
+    """)
+
+    st.subheader("Congestion classification")
+
+    st.table(pd.DataFrame({
+        "Vehicle detections per frame": ["0–7", "8–14", "15 or more"],
+        "Congestion level": ["LOW", "MEDIUM", "HIGH"]
+    }))
 
 
-# =====================================================
+# =========================================================
 # FOOTER
-# =====================================================
+# =========================================================
 
 st.divider()
-
 st.caption(
-    "Traffic Intelligence Dashboard | "
-    "YOLOv8 • OpenCV • Streamlit | Academic Project Prototype"
+    "TrafficVision | Intelligent Traffic Congestion Detection "
+    "and Monitoring System | HCLTech B.Tech Project"
 )
+
+df.to_csv(CSV_PATH, index=False)
+
+with open(VIDEO_PATH, "wb") as output:
+    output.write(video_bytes)
+    
